@@ -1,0 +1,19 @@
+{
+  "name": "prebay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Prebay local listing helper",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "build": "node scripts/migrate.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "pg": "^8.23.1"
+  }
+}

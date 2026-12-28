@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <title>Prebay</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f6f4ef;
+        --ink: #1c1b19;
+        --muted: #5c5852;
+        --card: #fff;
+        --line: #ddd6cb;
+        --accent: #1f4d3a;
+        --warn: #7a4b12;
+        --warn-bg: #f4e6cf;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        line-height: 1.45;
+      }
+      main {
+        max-width: 28rem;
+        margin: 0 auto;
+        padding: calc(1.25rem + env(safe-area-inset-top)) 1rem calc(2rem + env(safe-area-inset-bottom));
+      }
+      h1 { font-size: 1.6rem; margin: 0 0 0.35rem; }
+      h2 { font-size: 1.15rem; margin: 1.4rem 0 0.5rem; }
+      .lede, .note, .empty, .count, .status {
+        color: var(--muted);
+        margin: 0 0 1rem;
+      }
+      .actions, .stack { display: grid; gap: 0.75rem; margin-bottom: 1.25rem; }
+      .pick, button.primary, button.secondary, button.clear {
+        display: block;
+        position: relative;
+        overflow: hidden;
+        width: 100%;
+        font: inherit;
+        text-align: center;
+        font-size: 1.05rem;
+        font-weight: 600;
+        padding: 0.95rem 1rem;
+        border-radius: 0.85rem;
+        border: 0;
+      }
+      .pick, button.primary {
+        background: var(--accent);
+        color: #fff;
+      }
+      .pick.secondary, button.secondary, button.clear {
+        background: var(--card);
+        color: var(--ink);
+        border: 1px solid var(--line);
+      }
+      .pick input {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        font-size: 2rem;
+      }
+      button:disabled, .pick.disabled { opacity: 0.55; }
+      label.field { display: grid; gap: 0.35rem; margin-bottom: 0.85rem; font-weight: 600; }
+      input[type="text"], input[type="password"], input[type="number"], textarea, select {
+        font: inherit;
+        width: 100%;
+        padding: 0.75rem 0.8rem;
+        border: 1px solid var(--line);
+        border-radius: 0.7rem;
+        background: var(--card);
+      }
+      textarea { min-height: 6.5rem; resize: vertical; }
+      .gallery {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.65rem;
+      }
+      .gallery figure {
+        margin: 0;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 0.75rem;
+        overflow: hidden;
+      }
+      .gallery img {
+        display: block;
+        width: 100%;
+        aspect-ratio: 1;
+        object-fit: cover;
+        background: #ece7de;
+      }
+      .gallery figcaption {
+        padding: 0.4rem 0.55rem 0.55rem;
+        font-size: 0.8rem;
+        color: var(--muted);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .card, .banner, .comp {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 0.85rem;
+        padding: 0.9rem 1rem;
+        margin-bottom: 0.75rem;
+      }
+      .banner.warn { background: var(--warn-bg); color: var(--warn); border-color: #e2c89a; }
+      .comp { display: grid; grid-template-columns: 4.2rem 1fr; gap: 0.7rem; align-items: center; }
+      .comp img { width: 4.2rem; height: 4.2rem; object-fit: cover; border-radius: 0.5rem; background: #ece7de; }
+      .price { font-weight: 700; }
+      .draft-list { display: grid; gap: 0.65rem; }
+      .draft-list button {
+        text-align: left;
+        font-weight: 600;
+      }
+      .hidden, [hidden] { display: none !important; }
+      .gallery:empty { display: none; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Prebay</h1>
+      <p class="lede">Snap or pick throwaway photos, research active asking prices, then keep a draft here until you add the real listing photos at home.</p>
+
+      <section id="ebay-settings">
+        <h2>eBay settings</h2>
+        <p class="status" id="settings-status">Checking which eBay settings are still missing…</p>
+        <div class="banner warn" id="settings-missing" hidden></div>
+        <label class="field">
+          Client ID
+          <input id="setting-client-id" type="text" autocomplete="off" placeholder="App ID from the eBay developer keys page" />
+        </label>
+        <label class="field">
+          Client secret
+          <input id="setting-client-secret" type="password" autocomplete="off" placeholder="Cert ID from the same keyset" />
+        </label>
+        <label class="field">
+          RuName
+          <input id="setting-runame" type="text" autocomplete="off" placeholder="eBay Redirect URL name" />
+        </label>
+        <label class="field">
+          Category ID
+          <input id="setting-category" type="text" inputmode="numeric" placeholder="Numeric eBay category" />
+        </label>
+        <label class="field">
+          Postal code
+          <input id="setting-postal" type="text" autocomplete="postal-code" placeholder="Listing postal code" />
+        </label>
+        <label class="field">
+          eBay environment
+          <select id="setting-env">
+            <option value="production">Production</option>
+            <option value="sandbox">Sandbox</option>
+          </select>
+        </label>
+        <div class="stack">
+          <button class="primary" id="save-settings" type="button">Save eBay settings</button>
+        </div>
+      </section>
+
+      <section id="ebay-account">
+        <h2>eBay account</h2>
+        <p class="status" id="ebay-status">Checking eBay connection…</p>
+        <div class="stack">
+          <button class="primary" id="connect-ebay" type="button">Connect eBay account</button>
+          <button class="secondary" id="disconnect-ebay" type="button" hidden>Disconnect eBay</button>
+        </div>
+      </section>
+
+      <section id="intake">
+        <div class="actions">
+          <label class="pick">
+            Take photo
+            <input id="camera" type="file" accept="image/*" capture="environment" />
+          </label>
+          <label class="pick secondary">
+            Choose from library
+            <input id="library" type="file" accept="image/*" multiple />
+          </label>
+        </div>
+        <p class="count" id="count">No photos yet.</p>
+        <p class="empty" id="empty">Photos appear here after you add them. They stay on this phone until you research or discard them.</p>
+        <div class="gallery" id="gallery" aria-live="polite"></div>
+        <label class="field">
+          Item name if you know it
+          <input id="hint" type="text" maxlength="80" placeholder="Optional, helps identification" />
+        </label>
+        <div class="stack">
+          <button class="primary" id="research" type="button" disabled>Research this item</button>
+          <button class="clear" id="clear" type="button" hidden>Discard throwaway photos</button>
+        </div>
+        <p class="note">Throwaway photos stay on this phone until you research or discard them. After research, Prebay saves the draft title, description, asking-price results, and photo references.</p>
+      </section>
+
+      <section id="research-result" hidden>
+        <h2>Research</h2>
+        <div class="card" id="identification"></div>
+        <div class="banner" id="price-banner"></div>
+        <div id="comps"></div>
+      </section>
+
+      <section id="draft-editor" hidden>
+        <h2>Draft</h2>
+        <label class="field">Title <input id="draft-title" type="text" maxlength="80" /></label>
+        <label class="field">Description <textarea id="draft-description"></textarea></label>
+        <label class="field">Asking price <input id="draft-price" type="number" min="0.01" step="0.01" inputmode="decimal" /></label>
+        <p class="status" id="draft-price-note"></p>
+        <h2>Finish listing</h2>
+        <p class="note">This draft lives in Prebay. Add the real listing photos, then publish. Publish saves the title, description, and price first.</p>
+        <p class="status" id="photo-stage-note"></p>
+        <div class="actions">
+          <label class="pick">
+            Take listing photo
+            <input id="listing-camera" type="file" accept="image/*" capture="environment" />
+          </label>
+          <label class="pick secondary">
+            Choose listing photos
+            <input id="listing-library" type="file" accept="image/*" multiple />
+          </label>
+        </div>
+        <div class="gallery" id="listing-gallery"></div>
+        <div class="stack">
+          <button class="primary" id="publish" type="button">Save and publish</button>
+        </div>
+        <div class="banner" id="publish-banner"></div>
+      </section>
+
+      <section>
+        <h2>Saved drafts</h2>
+        <p class="empty" id="drafts-empty">No drafts yet.</p>
+        <div class="draft-list" id="draft-list"></div>
+      </section>
+    </main>
+    <script>
+      const item = { photos: [] };
+      const listingPick = { files: [] };
+      let currentDraft = null;
+
+      const gallery = document.getElementById("gallery");
+      const count = document.getElementById("count");
+      const empty = document.getElementById("empty");
+      const clearButton = document.getElementById("clear");
+      const researchButton = document.getElementById("research");
+      const hintInput = document.getElementById("hint");
+
+      function money(price) {
+        if (!price || price.value == null) return "";
+        return price.currency + " " + price.value;
+      }
+
+      function renderIntake() {
+        gallery.replaceChildren();
+        item.photos.forEach((photo, index) => {
+          const figure = document.createElement("figure");
+          const image = document.createElement("img");
+          image.src = photo.url;
+          image.alt = "Photo " + (index + 1) + " of this item";
+          const caption = document.createElement("figcaption");
+          caption.textContent = photo.name || "Photo " + (index + 1);
+          figure.append(image, caption);
+          gallery.append(figure);
+        });
+        const total = item.photos.length;
+        count.textContent = total === 0
+          ? "No photos yet."
+          : total === 1
+            ? "1 photo in this item."
+            : total + " photos in this item.";
+        empty.hidden = total > 0;
+        clearButton.hidden = total === 0;
+        researchButton.disabled = total === 0;
+      }
+
+      function openIntakeDb() {
+        return new Promise((resolve, reject) => {
+          const request = indexedDB.open("prebay-intake", 1);
+          request.onupgradeneeded = () => {
+            request.result.createObjectStore("photos");
+          };
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+      }
+
+      async function persistIntake() {
+        const db = await openIntakeDb();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction("photos", "readwrite");
+          tx.objectStore("photos").put(
+            {
+              hint: hintInput.value || "",
+              photos: item.photos.map((photo) => ({
+                name: photo.name,
+                type: photo.file.type || "image/jpeg",
+                blob: photo.file,
+              })),
+            },
+            "current"
+          );
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+        db.close();
+      }
+
+      async function restoreIntake() {
+        const db = await openIntakeDb();
+        const saved = await new Promise((resolve, reject) => {
+          const tx = db.transaction("photos", "readonly");
+          const request = tx.objectStore("photos").get("current");
+          request.onsuccess = () => resolve(request.result || null);
+          request.onerror = () => reject(request.error);
+        });
+        db.close();
+        if (!saved || !Array.isArray(saved.photos) || !saved.photos.length) return;
+        item.photos.forEach((photo) => URL.revokeObjectURL(photo.url));
+        item.photos = saved.photos.map((photo) => {
+          const file = photo.blob instanceof Blob
+            ? new File([photo.blob], photo.name || "photo.jpg", { type: photo.type || "image/jpeg" })
+            : null;
+          if (!file) return null;
+          return { name: file.name, file, url: URL.createObjectURL(file) };
+        }).filter(Boolean);
+        if (saved.hint) hintInput.value = saved.hint;
+        renderIntake();
+      }
+
+      async function clearPersistedIntake() {
+        const db = await openIntakeDb();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction("photos", "readwrite");
+          tx.objectStore("photos").delete("current");
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+        db.close();
+      }
+
+      function compressPhoto(file) {
+        return new Promise((resolve) => {
+          if (!file || !String(file.type || "").startsWith("image/") || file.type === "image/gif") {
+            resolve(file);
+            return;
+          }
+          const image = new Image();
+          const source = URL.createObjectURL(file);
+          image.onload = () => {
+            const maxSide = 1280;
+            const scale = Math.min(1, maxSide / Math.max(image.width, image.height));
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.max(1, Math.round(image.width * scale));
+            canvas.height = Math.max(1, Math.round(image.height * scale));
+            const context = canvas.getContext("2d");
+            context.drawImage(image, 0, 0, canvas.width, canvas.height);
+            canvas.toBlob(
+              (blob) => {
+                URL.revokeObjectURL(source);
+                if (!blob) {
+                  resolve(file);
+                  return;
+                }
+                const name = String(file.name || "photo.jpg").replace(/\.[^.]+$/, "") + ".jpg";
+                resolve(new File([blob], name, { type: "image/jpeg" }));
+              },
+              "image/jpeg",
+              0.82
+            );
+          };
+          image.onerror = () => {
+            URL.revokeObjectURL(source);
+            resolve(file);
+          };
+          image.src = source;
+        });
+      }
+
+      async function addFiles(fileList) {
+        const files = Array.from(fileList || []).filter((file) => file.type.startsWith("image/") || file.type === "");
+        for (const file of files) {
+          const compressed = await compressPhoto(file);
+          item.photos.push({
+            name: compressed.name || file.name,
+            file: compressed,
+            url: URL.createObjectURL(compressed),
+          });
+        }
+        renderIntake();
+        persistIntake().catch(() => {});
+      }
+
+      function discardItem() {
+        item.photos.forEach((photo) => URL.revokeObjectURL(photo.url));
+        item.photos = [];
+        renderIntake();
+        clearPersistedIntake().catch(() => {});
+      }
+
+      function bindPicker(id, handler) {
+        const input = document.getElementById(id);
+        input.addEventListener("change", () => {
+          handler(input.files);
+          input.value = "";
+        });
+      }
+
+      function showResearch(result) {
+        const section = document.getElementById("research-result");
+        section.hidden = false;
+        document.getElementById("identification").innerHTML =
+          "<strong>Identified as</strong><br>" +
+          escapeHtml(result.identification.label) +
+          "<br><span class='note'>" +
+          escapeHtml(result.identification.description || "") +
+          "</span>";
+
+        const banner = document.getElementById("price-banner");
+        banner.className = "banner" + (result.research.status === "ok" ? "" : " warn");
+        banner.textContent = result.research.message;
+
+        const comps = document.getElementById("comps");
+        comps.replaceChildren();
+        (result.research.comparables || []).forEach((comp) => {
+          const row = document.createElement("div");
+          row.className = "comp";
+          const img = document.createElement("img");
+          img.alt = "";
+          if (comp.imageUrl) img.src = comp.imageUrl;
+          const text = document.createElement("div");
+          text.innerHTML =
+            "<div>" + escapeHtml(comp.title) + "</div>" +
+            "<div class='price'>Asking " + escapeHtml(money(comp.askingPrice)) + "</div>" +
+            (comp.condition ? "<div class='note'>" + escapeHtml(comp.condition) + "</div>" : "");
+          row.append(img, text);
+          comps.append(row);
+        });
+      }
+
+      function showDraft(draft) {
+        currentDraft = draft;
+        document.getElementById("draft-editor").hidden = false;
+        document.getElementById("draft-title").value = draft.title || "";
+        document.getElementById("draft-description").value = draft.description || "";
+        document.getElementById("draft-price").value = draft.askingPrice?.value || "";
+        document.getElementById("draft-price-note").textContent = draft.suggestedPrice
+          ? "Suggested draft price from active asking prices: " + money(draft.suggestedPrice)
+          : "No suggested price yet. Asking prices stay blank until eBay keys are set and similar active listings are found.";
+        renderDraftPhotos(draft);
+        document.getElementById("photo-stage-note").textContent = draft.photoStage === "listing"
+          ? "Real listing photos are saved with this draft."
+          : "Research photo references are saved with this draft until you swap in the real listing photos.";
+        const banner = document.getElementById("publish-banner");
+        banner.className = "banner" + (draft.publish?.status === "published" ? "" : " warn");
+        banner.textContent = draft.publish?.message || "Draft saved in Prebay.";
+        if (draft.research) {
+          showResearch({ identification: draft.identification, research: draft.research });
+        }
+      }
+
+      function renderDraftPhotos(draft) {
+        const galleryEl = document.getElementById("listing-gallery");
+        galleryEl.replaceChildren();
+        const photos = draft.photos || [];
+        photos.forEach((photo, index) => {
+          const figure = document.createElement("figure");
+          const image = document.createElement("img");
+          image.src = photo.url;
+          image.alt = (photo.role === "listing" ? "Listing photo " : "Research photo ") + (index + 1);
+          const caption = document.createElement("figcaption");
+          caption.textContent = (photo.role === "listing" ? "Listing: " : "Research: ") + (photo.filename || "Photo " + (index + 1));
+          figure.append(image, caption);
+          galleryEl.append(figure);
+        });
+      }
+
+      function renderDraftList(drafts) {
+        const list = document.getElementById("draft-list");
+        const emptyDrafts = document.getElementById("drafts-empty");
+        list.replaceChildren();
+        emptyDrafts.hidden = drafts.length > 0;
+        drafts.forEach((draft) => {
+          const button = document.createElement("button");
+          button.className = "secondary";
+          button.type = "button";
+          const price = draft.askingPrice ? " · " + money(draft.askingPrice) : "";
+          button.textContent = draft.title + price;
+          button.addEventListener("click", () => showDraft(draft));
+          list.append(button);
+        });
+      }
+
+      async function refreshDrafts() {
+        const res = await fetch("/api/drafts");
+        const data = await res.json();
+        renderDraftList(data.drafts || []);
+        if (currentDraft) {
+          const latest = (data.drafts || []).find((draft) => draft.id === currentDraft.id);
+          if (latest) showDraft(latest);
+        }
+      }
+
+      function escapeHtml(value) {
+        return String(value || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      async function researchItem() {
+        researchButton.disabled = true;
+        researchButton.textContent = "Researching…";
+        try {
+          const form = new FormData();
+          form.append("hint", hintInput.value || "");
+          for (const photo of item.photos) {
+            const compressed = await compressPhoto(photo.file);
+            form.append("photos", compressed, compressed.name || photo.name);
+          }
+          const res = await fetch("/api/research", { method: "POST", body: form });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "Research failed");
+          showResearch(data);
+          showDraft(data.draft);
+          discardItem();
+          await refreshDrafts();
+          document.getElementById("draft-editor").scrollIntoView({ behavior: "smooth", block: "start" });
+        } catch (err) {
+          alert(err.message);
+        } finally {
+          researchButton.textContent = "Research this item";
+          researchButton.disabled = item.photos.length === 0;
+        }
+      }
+
+      async function saveDraft() {
+        if (!currentDraft) return;
+        const priceValue = document.getElementById("draft-price").value;
+        const res = await fetch("/api/drafts/" + currentDraft.id, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: document.getElementById("draft-title").value,
+            description: document.getElementById("draft-description").value,
+            askingPrice: priceValue
+              ? { value: priceValue, currency: currentDraft.askingPrice?.currency || currentDraft.suggestedPrice?.currency || "AUD" }
+              : null,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          alert(data.error || "Could not save draft");
+          return;
+        }
+        showDraft(data.draft);
+        await refreshDrafts();
+      }
+
+      async function uploadListingPhotos(fileList) {
+        if (!currentDraft) return;
+        const files = Array.from(fileList || []).filter((file) => file.type.startsWith("image/") || file.type === "");
+        if (!files.length) return;
+        const form = new FormData();
+        for (const file of files) {
+          const compressed = await compressPhoto(file);
+          form.append("photos", compressed, compressed.name || file.name);
+        }
+        const res = await fetch("/api/drafts/" + currentDraft.id + "/photos", { method: "POST", body: form });
+        const data = await res.json();
+        if (!res.ok) {
+          alert(data.error || "Could not save listing photos");
+          return;
+        }
+        showDraft(data.draft);
+        await refreshDrafts();
+      }
+
+      async function publishDraft() {
+        if (!currentDraft) return;
+        await saveDraft();
+        const res = await fetch("/api/drafts/" + currentDraft.id + "/publish", { method: "POST" });
+        const data = await res.json();
+        if (data.draft) showDraft(data.draft);
+        if (!res.ok && !data.draft) alert(data.error || "Publish failed");
+        await refreshDrafts();
+      }
+
+      function renderEbayStatus(status) {
+        const statusEl = document.getElementById("ebay-status");
+        const connectButton = document.getElementById("connect-ebay");
+        const disconnectButton = document.getElementById("disconnect-ebay");
+        const params = new URLSearchParams(window.location.search);
+        const ebayResult = params.get("ebay");
+        if (status.oauthConnected) {
+          statusEl.textContent = "eBay account connected. Publish sends this Prebay draft as a live listing.";
+          connectButton.hidden = true;
+          disconnectButton.hidden = false;
+        } else if (status.oauthReady) {
+          statusEl.textContent = ebayResult === "declined"
+            ? "eBay sign-in was declined. The draft stays in Prebay."
+            : ebayResult === "error"
+              ? "eBay sign-in did not finish. Try connecting again."
+              : "Connect your eBay account to publish a live listing from a Prebay draft.";
+          connectButton.hidden = false;
+          disconnectButton.hidden = true;
+        } else {
+          const missing = (status.missingSetup || [])
+            .filter((item) => item.key !== "EBAY_CATEGORY_ID" && item.key !== "EBAY_POSTAL_CODE")
+            .map((item) => item.label);
+          statusEl.textContent = missing.length
+            ? "Add " + missing.join(", ") + " in eBay settings before you can connect an account."
+            : "eBay sign-in is not ready yet.";
+          connectButton.hidden = false;
+          disconnectButton.hidden = true;
+        }
+      }
+
+      function renderSettings(settings) {
+        const missing = settings.missing || [];
+        const statusEl = document.getElementById("settings-status");
+        const banner = document.getElementById("settings-missing");
+        if (!missing.length) {
+          statusEl.textContent = "eBay settings are saved. Connect the seller account, then publish.";
+          banner.hidden = true;
+        } else {
+          statusEl.textContent = "Save the missing eBay settings here. Connect and Publish use these values.";
+          banner.hidden = false;
+          banner.textContent = "Still missing: " + missing.map((item) => item.label).join(", ") + ".";
+        }
+        if (settings.clientId) document.getElementById("setting-client-id").value = settings.clientId;
+        document.getElementById("setting-client-secret").placeholder = settings.clientSecretSet
+          ? "Saved. Leave blank to keep the current secret."
+          : "Cert ID from the same keyset";
+        if (settings.runame) document.getElementById("setting-runame").value = settings.runame;
+        if (settings.categoryId) document.getElementById("setting-category").value = settings.categoryId;
+        if (settings.postalCode) document.getElementById("setting-postal").value = settings.postalCode;
+        document.getElementById("setting-env").value = settings.ebayEnv === "sandbox" ? "sandbox" : "production";
+      }
+
+      async function refreshSettings() {
+        const res = await fetch("/api/settings");
+        const settings = await res.json();
+        renderSettings(settings);
+        return settings;
+      }
+
+      async function saveSettings() {
+        const res = await fetch("/api/settings", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            EBAY_CLIENT_ID: document.getElementById("setting-client-id").value,
+            EBAY_CLIENT_SECRET: document.getElementById("setting-client-secret").value,
+            EBAY_RUNAME: document.getElementById("setting-runame").value,
+            EBAY_CATEGORY_ID: document.getElementById("setting-category").value,
+            EBAY_POSTAL_CODE: document.getElementById("setting-postal").value,
+            EBAY_ENV: document.getElementById("setting-env").value,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          alert(data.error || "Could not save eBay settings");
+          return;
+        }
+        document.getElementById("setting-client-secret").value = "";
+        renderSettings(data.settings);
+        renderEbayStatus(data.status);
+      }
+
+      async function refreshEbayStatus() {
+        const res = await fetch("/api/status");
+        const status = await res.json();
+        renderEbayStatus(status);
+        return status;
+      }
+
+      async function connectEbay() {
+        const res = await fetch("/api/ebay/connect");
+        const data = await res.json();
+        if (!res.ok || !data.url) {
+          alert(data.error || "Could not start eBay sign-in");
+          await refreshEbayStatus();
+          return;
+        }
+        window.location.href = data.url;
+      }
+
+      async function disconnectEbay() {
+        await fetch("/api/ebay/disconnect", { method: "POST" });
+        await refreshEbayStatus();
+      }
+
+      bindPicker("camera", addFiles);
+      bindPicker("library", addFiles);
+      bindPicker("listing-camera", uploadListingPhotos);
+      bindPicker("listing-library", uploadListingPhotos);
+      clearButton.addEventListener("click", discardItem);
+      researchButton.addEventListener("click", researchItem);
+      document.getElementById("publish").addEventListener("click", publishDraft);
+      document.getElementById("connect-ebay").addEventListener("click", connectEbay);
+      document.getElementById("disconnect-ebay").addEventListener("click", disconnectEbay);
+      document.getElementById("save-settings").addEventListener("click", saveSettings);
+      hintInput.addEventListener("change", () => persistIntake().catch(() => {}));
+      renderIntake();
+      restoreIntake().catch(() => {});
+      refreshDrafts().catch(() => {});
+      refreshSettings().catch(() => {});
+      refreshEbayStatus().catch(() => {});
+    </script>
+  </body>
+</html>
