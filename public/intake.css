@@ -5,8 +5,10 @@
   border-color: var(--copper-wash);
 }
 
-.panel.navy input::placeholder {
-  color: #9aa8b8;
+.panel.navy input::placeholder,
+.panel.navy textarea::placeholder {
+  color: #e7dfd2;
+  opacity: 1;
 }
 
 .gallery figure {

@@ -16,7 +16,8 @@
   --ink: #142033;
   --muted: #5b6573;
   --paper: #f7f1e8;
-  --paper-muted: #c9d0da;
+  --paper-muted: #f4efe6;
+  --sticky-offset: 8.75rem;
 
   /* Brand */
   --navy: #142033;
@@ -69,8 +70,8 @@
 }
 
 html {
-  scroll-behavior: smooth;
-  scroll-padding-top: 7.6rem;
+  scroll-behavior: auto;
+  scroll-padding-top: var(--sticky-offset);
 }
 
 body {
@@ -201,7 +202,7 @@ main {
   border-radius: var(--radius-lg);
   padding: 1.05rem 1rem 0.4rem;
   margin-bottom: 1.15rem;
-  scroll-margin-top: 7.6rem;
+  scroll-margin-top: var(--sticky-offset);
 }
 
 .card,
@@ -476,6 +477,12 @@ select:focus {
   background: var(--navy-input);
   color: var(--paper);
   border-color: var(--navy-line);
+}
+
+.panel.navy input::placeholder,
+.panel.navy textarea::placeholder {
+  color: #e7dfd2;
+  opacity: 1;
 }
 
 /* Banners */
