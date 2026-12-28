@@ -2,6 +2,7 @@
 
 :root {
   color-scheme: light;
+  accent-color: var(--copper-button);
 
   /* Surfaces */
   --bg: #efe8dc;
@@ -25,11 +26,14 @@
   --navy-input: #1b2c45;
   --navy-line: #314664;
   --copper: #b86a3d;
+  --copper-bright: #d08958;
   --copper-deep: #8f4e28;
+  --copper-button: #9c542c;
+  --copper-button-hover: #8f4e28;
   --copper-wash: #f6e4d6;
   --copper-line: #e2c0a8;
-  --copper-glow: rgba(184, 106, 61, 0.28);
-  --copper-shadow: rgba(184, 106, 61, 0.28);
+  --copper-glow: rgba(156, 84, 44, 0.32);
+  --copper-shadow: rgba(156, 84, 44, 0.3);
 
   /* Status — copper for saved/ok, rust for warnings. Never green. */
   --ok: #8f4e28;
@@ -45,10 +49,12 @@
   --accent-wash: var(--copper-wash);
   --success: var(--ok);
   --success-bg: var(--ok-bg);
-  --button: var(--copper);
+  --button: var(--copper-button);
+  --button-hover: var(--copper-button-hover);
   --button-ink: var(--card);
   --focus: var(--copper-glow);
   --input-bg: #ffffff;
+  --placeholder: #6d655c;
 
   /* Type, shape, elevation */
   --font-sans: "Avenir Next", "Segoe UI", sans-serif;
@@ -161,7 +167,7 @@ main {
 
 .brand-mark {
   margin: 0;
-  color: var(--copper);
+  color: var(--copper-bright);
 }
 
 .jump {
@@ -182,6 +188,12 @@ main {
   text-decoration: none;
   font-size: 0.88rem;
   font-weight: 700;
+}
+
+.jump a:hover,
+.jump a:focus-visible {
+  background: rgba(208, 137, 88, 0.22);
+  color: var(--paper);
 }
 
 main {
@@ -237,7 +249,7 @@ main {
 }
 
 .panel.navy .kicker {
-  color: var(--copper);
+  color: var(--copper-bright);
 }
 
 .draft-summary {
@@ -247,7 +259,7 @@ main {
 }
 
 .draft-summary-kicker {
-  color: var(--copper);
+  color: var(--copper-bright);
   letter-spacing: 0.1em;
 }
 
@@ -381,6 +393,11 @@ button.primary {
   box-shadow: var(--shadow-button);
 }
 
+.pick:hover:not(.disabled),
+button.primary:hover:not(:disabled) {
+  background: var(--button-hover);
+}
+
 .pick.secondary,
 button.secondary,
 button.clear {
@@ -388,6 +405,28 @@ button.clear {
   color: var(--navy);
   border: 1.5px solid var(--navy);
   box-shadow: none;
+}
+
+.pick.secondary:hover:not(.disabled),
+button.secondary:hover:not(:disabled),
+button.clear:hover:not(:disabled) {
+  background: var(--copper-wash);
+  border-color: var(--copper-deep);
+  color: var(--copper-deep);
+}
+
+.panel.navy .pick.secondary,
+.panel.navy button.clear {
+  background: transparent;
+  color: var(--paper);
+  border-color: var(--copper-wash);
+}
+
+.panel.navy .pick.secondary:hover:not(.disabled),
+.panel.navy button.clear:hover:not(:disabled) {
+  background: rgba(208, 137, 88, 0.18);
+  border-color: var(--copper-bright);
+  color: var(--paper);
 }
 
 .pick input {
@@ -415,6 +454,12 @@ button:disabled,
   color: var(--ink);
   border: 1px solid var(--line);
   box-shadow: none;
+}
+
+.draft-list button:hover,
+.draft-list button:focus-visible {
+  border-color: var(--copper);
+  background: var(--card);
 }
 
 .pick:focus-visible,
@@ -459,6 +504,12 @@ select {
   color: var(--ink);
 }
 
+input::placeholder,
+textarea::placeholder {
+  color: var(--placeholder);
+  opacity: 1;
+}
+
 textarea {
   min-height: 7.2rem;
   resize: vertical;
@@ -481,7 +532,7 @@ select:focus {
 
 .panel.navy input::placeholder,
 .panel.navy textarea::placeholder {
-  color: #e7dfd2;
+  color: var(--chip);
   opacity: 1;
 }
 
@@ -533,6 +584,73 @@ select:focus {
 .chip.warn {
   background: var(--warn-bg);
   color: var(--warn);
+}
+
+/* Photo chrome shared with intake */
+.gallery figure {
+  position: relative;
+}
+
+.photo-index {
+  position: absolute;
+  top: 0.45rem;
+  left: 0.45rem;
+  min-width: 1.7rem;
+  min-height: 1.7rem;
+  padding: 0.15rem 0.4rem;
+  border-radius: var(--radius-pill);
+  background: rgba(20, 32, 51, 0.82);
+  color: var(--paper);
+  font-size: 0.75rem;
+  font-weight: 800;
+  text-align: center;
+}
+
+.photo-remove {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.4rem;
+  min-height: 2.2rem;
+  padding: 0.3rem 0.65rem;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--navy);
+  color: var(--paper);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.photo-remove:hover,
+.photo-remove:focus-visible {
+  background: var(--copper-button);
+}
+
+.photo-role {
+  display: inline-flex;
+  margin: 0.45rem 0.6rem 0;
+}
+
+.gallery figcaption .photo-name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.comp.comp-plain {
+  grid-template-columns: 1fr;
+}
+
+.comp-title {
+  font-weight: 700;
+}
+
+::selection {
+  background: var(--copper-wash);
+  color: var(--ink);
 }
 
 .hidden,
