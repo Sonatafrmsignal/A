@@ -7,6 +7,7 @@
     <meta name="theme-color" content="#142033" />
     <title>Prebay</title>
     <link rel="stylesheet" href="/theme.css" />
+    <link rel="stylesheet" href="/intake.css" />
   </head>
   <body>
     <header class="topbar">
@@ -58,6 +59,7 @@
         <h2>Research</h2>
         <div class="card" id="identification"></div>
         <div class="banner" id="price-banner"></div>
+        <p class="empty" id="comps-empty" hidden>No similar active listings to show.</p>
         <div id="comps"></div>
       </section>
 
@@ -173,6 +175,8 @@
             <input id="listing-library" type="file" accept="image/*" multiple />
           </label>
         </div>
+        <p class="count" id="listing-count" hidden></p>
+        <p class="empty" id="listing-empty">Listing photos appear here after you add them. Research photos stay until you swap in the real listing photos.</p>
         <div class="gallery" id="listing-gallery"></div>
         <div class="stack">
           <button class="primary" id="publish" type="button">Save and publish</button>
@@ -229,16 +233,32 @@
         return "chip";
       }
 
+      function removeIntakePhoto(index) {
+        const [photo] = item.photos.splice(index, 1);
+        if (photo) URL.revokeObjectURL(photo.url);
+        renderIntake();
+        persistIntake().catch(() => {});
+      }
+
       function renderIntake() {
         gallery.replaceChildren();
         item.photos.forEach((photo, index) => {
           const figure = document.createElement("figure");
+          const badge = document.createElement("span");
+          badge.className = "photo-index";
+          badge.textContent = String(index + 1);
           const image = document.createElement("img");
           image.src = photo.url;
           image.alt = "Photo " + (index + 1) + " of this item";
+          const remove = document.createElement("button");
+          remove.className = "photo-remove";
+          remove.type = "button";
+          remove.textContent = "Remove";
+          remove.setAttribute("aria-label", "Remove photo " + (index + 1));
+          remove.addEventListener("click", () => removeIntakePhoto(index));
           const caption = document.createElement("figcaption");
           caption.textContent = photo.name || "Photo " + (index + 1);
-          figure.append(image, caption);
+          figure.append(badge, image, remove, caption);
           gallery.append(figure);
         });
         const total = item.photos.length;
@@ -387,33 +407,51 @@
       function showResearch(result) {
         const section = document.getElementById("research-result");
         section.hidden = false;
+        const identification = result.identification || {};
         document.getElementById("identification").innerHTML =
           "<strong>Identified as</strong>" +
           "<span class='identify-label'>" +
-          escapeHtml(result.identification.label) +
+          escapeHtml(identification.label) +
           "</span>" +
           "<span class='note'>" +
-          escapeHtml(result.identification.description || "") +
+          escapeHtml(identification.description || "") +
           "</span>";
 
+        const research = result.research || {};
         const banner = document.getElementById("price-banner");
-        banner.className = "banner" + (result.research.status === "ok" ? " ok" : " warn");
-        banner.textContent = result.research.message;
+        banner.className = "banner" + (research.status === "ok" ? " ok" : " warn");
+        banner.textContent = research.message || "Asking prices unavailable until eBay keys are set.";
 
         const comps = document.getElementById("comps");
+        const compsEmpty = document.getElementById("comps-empty");
         comps.replaceChildren();
-        (result.research.comparables || []).forEach((comp) => {
+        const comparables = research.comparables || [];
+        compsEmpty.hidden = comparables.length > 0;
+        comparables.forEach((comp) => {
           const row = document.createElement("div");
-          row.className = "comp";
-          const img = document.createElement("img");
-          img.alt = "";
-          if (comp.imageUrl) img.src = comp.imageUrl;
+          row.className = "comp" + (comp.imageUrl ? "" : " comp-plain");
           const text = document.createElement("div");
-          text.innerHTML =
-            "<div>" + escapeHtml(comp.title) + "</div>" +
-            "<div class='price'>Asking " + escapeHtml(money(comp.askingPrice)) + "</div>" +
-            (comp.condition ? "<div class='note'>" + escapeHtml(comp.condition) + "</div>" : "");
-          row.append(img, text);
+          const title = document.createElement("div");
+          title.className = "comp-title";
+          title.textContent = comp.title || "Active listing";
+          const price = document.createElement("div");
+          price.className = "price";
+          price.textContent = "Asking " + money(comp.askingPrice);
+          text.append(title, price);
+          if (comp.condition) {
+            const condition = document.createElement("div");
+            condition.className = "note";
+            condition.textContent = comp.condition;
+            text.append(condition);
+          }
+          if (comp.imageUrl) {
+            const img = document.createElement("img");
+            img.alt = "";
+            img.src = comp.imageUrl;
+            row.append(img, text);
+          } else {
+            row.append(text);
+          }
           comps.append(row);
         });
       }
@@ -452,18 +490,35 @@
 
       function renderDraftPhotos(draft) {
         const galleryEl = document.getElementById("listing-gallery");
+        const listingCount = document.getElementById("listing-count");
+        const listingEmpty = document.getElementById("listing-empty");
         galleryEl.replaceChildren();
         const photos = draft.photos || [];
         photos.forEach((photo, index) => {
           const figure = document.createElement("figure");
+          const badge = document.createElement("span");
+          badge.className = "photo-index";
+          badge.textContent = String(index + 1);
           const image = document.createElement("img");
           image.src = photo.url;
           image.alt = (photo.role === "listing" ? "Listing photo " : "Research photo ") + (index + 1);
+          const role = document.createElement("span");
+          role.className = "chip photo-role" + (photo.role === "listing" ? " ok" : " research");
+          role.textContent = photo.role === "listing" ? "Listing" : "Research";
           const caption = document.createElement("figcaption");
-          caption.textContent = (photo.role === "listing" ? "Listing: " : "Research: ") + (photo.filename || "Photo " + (index + 1));
-          figure.append(image, caption);
+          const name = document.createElement("span");
+          name.className = "photo-name";
+          name.textContent = photo.filename || "Photo " + (index + 1);
+          caption.append(name);
+          figure.append(badge, image, role, caption);
           galleryEl.append(figure);
         });
+        const listingTotal = photos.filter((photo) => photo.role === "listing").length;
+        listingEmpty.hidden = photos.length > 0;
+        listingCount.hidden = photos.length === 0;
+        listingCount.textContent = listingTotal
+          ? (listingTotal === 1 ? "1 listing photo saved." : listingTotal + " listing photos saved.")
+          : (photos.length === 1 ? "1 research photo saved with this draft." : photos.length + " research photos saved with this draft.");
       }
 
       function renderDraftList(drafts) {
@@ -601,12 +656,20 @@
 
       async function publishDraft() {
         if (!currentDraft) return;
-        await saveDraft();
-        const res = await fetch("/api/drafts/" + currentDraft.id + "/publish", { method: "POST" });
-        const data = await res.json();
-        if (data.draft) showDraft(data.draft);
-        if (!res.ok && !data.draft) alert(data.error || "Publish failed");
-        await refreshDrafts();
+        const publishButton = document.getElementById("publish");
+        publishButton.disabled = true;
+        publishButton.textContent = "Saving and publishing…";
+        try {
+          await saveDraft();
+          const res = await fetch("/api/drafts/" + currentDraft.id + "/publish", { method: "POST" });
+          const data = await res.json();
+          if (data.draft) showDraft(data.draft);
+          if (!res.ok && !data.draft) alert(data.error || "Publish failed");
+          await refreshDrafts();
+        } finally {
+          publishButton.disabled = false;
+          publishButton.textContent = "Save and publish";
+        }
       }
 
       function renderEbayStatus(status) {
