@@ -4,176 +4,31 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#142033" />
     <title>Prebay</title>
-    <style>
-      :root {
-        color-scheme: light;
-        --bg: #f6f4ef;
-        --ink: #1c1b19;
-        --muted: #5c5852;
-        --card: #fff;
-        --line: #ddd6cb;
-        --accent: #1f4d3a;
-        --warn: #7a4b12;
-        --warn-bg: #f4e6cf;
-      }
-      * { box-sizing: border-box; }
-      body {
-        margin: 0;
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-        background: var(--bg);
-        color: var(--ink);
-        line-height: 1.45;
-      }
-      main {
-        max-width: 28rem;
-        margin: 0 auto;
-        padding: calc(1.25rem + env(safe-area-inset-top)) 1rem calc(2rem + env(safe-area-inset-bottom));
-      }
-      h1 { font-size: 1.6rem; margin: 0 0 0.35rem; }
-      h2 { font-size: 1.15rem; margin: 1.4rem 0 0.5rem; }
-      .lede, .note, .empty, .count, .status {
-        color: var(--muted);
-        margin: 0 0 1rem;
-      }
-      .actions, .stack { display: grid; gap: 0.75rem; margin-bottom: 1.25rem; }
-      .pick, button.primary, button.secondary, button.clear {
-        display: block;
-        position: relative;
-        overflow: hidden;
-        width: 100%;
-        font: inherit;
-        text-align: center;
-        font-size: 1.05rem;
-        font-weight: 600;
-        padding: 0.95rem 1rem;
-        border-radius: 0.85rem;
-        border: 0;
-      }
-      .pick, button.primary {
-        background: var(--accent);
-        color: #fff;
-      }
-      .pick.secondary, button.secondary, button.clear {
-        background: var(--card);
-        color: var(--ink);
-        border: 1px solid var(--line);
-      }
-      .pick input {
-        position: absolute;
-        inset: 0;
-        opacity: 0;
-        font-size: 2rem;
-      }
-      button:disabled, .pick.disabled { opacity: 0.55; }
-      label.field { display: grid; gap: 0.35rem; margin-bottom: 0.85rem; font-weight: 600; }
-      input[type="text"], input[type="password"], input[type="number"], textarea, select {
-        font: inherit;
-        width: 100%;
-        padding: 0.75rem 0.8rem;
-        border: 1px solid var(--line);
-        border-radius: 0.7rem;
-        background: var(--card);
-      }
-      textarea { min-height: 6.5rem; resize: vertical; }
-      .gallery {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 0.65rem;
-      }
-      .gallery figure {
-        margin: 0;
-        background: var(--card);
-        border: 1px solid var(--line);
-        border-radius: 0.75rem;
-        overflow: hidden;
-      }
-      .gallery img {
-        display: block;
-        width: 100%;
-        aspect-ratio: 1;
-        object-fit: cover;
-        background: #ece7de;
-      }
-      .gallery figcaption {
-        padding: 0.4rem 0.55rem 0.55rem;
-        font-size: 0.8rem;
-        color: var(--muted);
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-      .card, .banner, .comp {
-        background: var(--card);
-        border: 1px solid var(--line);
-        border-radius: 0.85rem;
-        padding: 0.9rem 1rem;
-        margin-bottom: 0.75rem;
-      }
-      .banner.warn { background: var(--warn-bg); color: var(--warn); border-color: #e2c89a; }
-      .comp { display: grid; grid-template-columns: 4.2rem 1fr; gap: 0.7rem; align-items: center; }
-      .comp img { width: 4.2rem; height: 4.2rem; object-fit: cover; border-radius: 0.5rem; background: #ece7de; }
-      .price { font-weight: 700; }
-      .draft-list { display: grid; gap: 0.65rem; }
-      .draft-list button {
-        text-align: left;
-        font-weight: 600;
-      }
-      .hidden, [hidden] { display: none !important; }
-      .gallery:empty { display: none; }
-    </style>
+    <link rel="stylesheet" href="/theme.css" />
   </head>
   <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <h1>Prebay</h1>
+          <span class="brand-mark">Listing desk</span>
+        </div>
+        <nav class="jump" aria-label="Page sections">
+          <a href="#intake">Photos</a>
+          <a href="#ebay-settings">Settings</a>
+          <a href="#ebay-account">eBay</a>
+          <a href="#saved-drafts">Drafts</a>
+        </nav>
+      </div>
+    </header>
     <main>
-      <h1>Prebay</h1>
       <p class="lede">Snap or pick throwaway photos, research active asking prices, then keep a draft here until you add the real listing photos at home.</p>
 
-      <section id="ebay-settings">
-        <h2>eBay settings</h2>
-        <p class="status" id="settings-status">Checking which eBay settings are still missing…</p>
-        <div class="banner warn" id="settings-missing" hidden></div>
-        <label class="field">
-          Client ID
-          <input id="setting-client-id" type="text" autocomplete="off" placeholder="App ID from the eBay developer keys page" />
-        </label>
-        <label class="field">
-          Client secret
-          <input id="setting-client-secret" type="password" autocomplete="off" placeholder="Cert ID from the same keyset" />
-        </label>
-        <label class="field">
-          RuName
-          <input id="setting-runame" type="text" autocomplete="off" placeholder="eBay Redirect URL name" />
-        </label>
-        <label class="field">
-          Category ID
-          <input id="setting-category" type="text" inputmode="numeric" placeholder="Numeric eBay category" />
-        </label>
-        <label class="field">
-          Postal code
-          <input id="setting-postal" type="text" autocomplete="postal-code" placeholder="Listing postal code" />
-        </label>
-        <label class="field">
-          eBay environment
-          <select id="setting-env">
-            <option value="production">Production</option>
-            <option value="sandbox">Sandbox</option>
-          </select>
-        </label>
-        <div class="stack">
-          <button class="primary" id="save-settings" type="button">Save eBay settings</button>
-        </div>
-      </section>
-
-      <section id="ebay-account">
-        <h2>eBay account</h2>
-        <p class="status" id="ebay-status">Checking eBay connection…</p>
-        <div class="stack">
-          <button class="primary" id="connect-ebay" type="button">Connect eBay account</button>
-          <button class="secondary" id="disconnect-ebay" type="button" hidden>Disconnect eBay</button>
-        </div>
-      </section>
-
-      <section id="intake">
+      <section class="panel navy" id="intake">
+        <p class="kicker">Step 1</p>
+        <h2>Photo intake</h2>
         <div class="actions">
           <label class="pick">
             Take photo
@@ -187,8 +42,8 @@
         <p class="count" id="count">No photos yet.</p>
         <p class="empty" id="empty">Photos appear here after you add them. They stay on this phone until you research or discard them.</p>
         <div class="gallery" id="gallery" aria-live="polite"></div>
-        <label class="field">
-          Item name if you know it
+        <label class="field" for="hint">
+          <span class="field-label">Item name if you know it</span>
           <input id="hint" type="text" maxlength="80" placeholder="Optional, helps identification" />
         </label>
         <div class="stack">
@@ -198,20 +53,114 @@
         <p class="note">Throwaway photos stay on this phone until you research or discard them. After research, Prebay saves the draft title, description, asking-price results, and photo references.</p>
       </section>
 
-      <section id="research-result" hidden>
+      <section class="panel" id="research-result" hidden>
+        <p class="kicker">Step 2</p>
         <h2>Research</h2>
         <div class="card" id="identification"></div>
         <div class="banner" id="price-banner"></div>
         <div id="comps"></div>
       </section>
 
-      <section id="draft-editor" hidden>
-        <h2>Draft</h2>
-        <label class="field">Title <input id="draft-title" type="text" maxlength="80" /></label>
-        <label class="field">Description <textarea id="draft-description"></textarea></label>
-        <label class="field">Asking price <input id="draft-price" type="number" min="0.01" step="0.01" inputmode="decimal" /></label>
+      <section class="panel" id="ebay-settings">
+        <p class="kicker">Your eBay setup</p>
+        <h2>eBay settings</h2>
+        <p class="status" id="settings-status">Checking which eBay settings are still missing…</p>
+        <div class="banner warn" id="settings-missing" hidden></div>
+        <div class="banner ok" id="settings-saved" hidden>eBay settings saved.</div>
+        <label class="field" for="setting-client-id">
+          <span class="field-head">
+            <span class="field-label">Client ID</span>
+            <span class="field-state missing" id="state-client-id">Missing</span>
+          </span>
+          <input id="setting-client-id" type="text" autocomplete="off" placeholder="eBay App ID" />
+          <span class="field-hint">App ID from the eBay developer keys page.</span>
+        </label>
+        <label class="field" for="setting-client-secret">
+          <span class="field-head">
+            <span class="field-label">Client secret</span>
+            <span class="field-state missing" id="state-client-secret">Missing</span>
+          </span>
+          <input id="setting-client-secret" type="password" autocomplete="new-password" placeholder="Enter the client secret" />
+          <span class="field-hint" id="secret-hint">The secret stays hidden. Leave this blank to keep a saved secret.</span>
+        </label>
+        <label class="field" for="setting-runame">
+          <span class="field-head">
+            <span class="field-label">RuName</span>
+            <span class="field-state missing" id="state-runame">Missing</span>
+          </span>
+          <input id="setting-runame" type="text" autocomplete="off" placeholder="eBay Redirect URL name" />
+          <span class="field-hint">eBay Redirect URL name used for sign-in.</span>
+        </label>
+        <label class="field" for="setting-category">
+          <span class="field-head">
+            <span class="field-label">Category ID</span>
+            <span class="field-state missing" id="state-category">Missing</span>
+          </span>
+          <input id="setting-category" type="text" inputmode="numeric" placeholder="Numeric eBay category" />
+          <span class="field-hint">Numeric eBay category for the live listing.</span>
+        </label>
+        <label class="field" for="setting-postal">
+          <span class="field-head">
+            <span class="field-label">Postal code</span>
+            <span class="field-state missing" id="state-postal">Missing</span>
+          </span>
+          <input id="setting-postal" type="text" autocomplete="postal-code" placeholder="Listing postal code" />
+          <span class="field-hint">Postal code used on the live listing.</span>
+        </label>
+        <label class="field" for="setting-env">
+          <span class="field-head">
+            <span class="field-label">eBay environment</span>
+            <span class="field-state saved" id="state-env">Saved</span>
+          </span>
+          <select id="setting-env">
+            <option value="production">Production</option>
+            <option value="sandbox">Sandbox</option>
+          </select>
+          <span class="field-hint">Production is the live eBay site. Sandbox is for test listings.</span>
+        </label>
+        <div class="stack">
+          <button class="primary" id="save-settings" type="button">Save eBay settings</button>
+        </div>
+      </section>
+
+      <section class="panel" id="ebay-account">
+        <p class="kicker">Seller connection</p>
+        <h2>eBay account</h2>
+        <div class="account-state">
+          <span class="chip warn" id="ebay-account-chip">Not connected</span>
+        </div>
+        <p class="status" id="ebay-status">Checking eBay connection…</p>
+        <div class="stack">
+          <button class="primary" id="connect-ebay" type="button">Connect eBay account</button>
+          <button class="secondary" id="disconnect-ebay" type="button" hidden>Disconnect eBay</button>
+        </div>
+      </section>
+
+      <section class="panel" id="draft-editor" hidden>
+        <p class="kicker">Step 3</p>
+        <h2>Draft editor</h2>
+        <div class="draft-summary" id="draft-summary">
+          <p class="draft-summary-kicker">Open draft</p>
+          <p class="draft-summary-title" id="draft-summary-title">Untitled draft</p>
+          <div class="draft-meta">
+            <span class="chip" id="draft-summary-stage">Research photos</span>
+            <span class="chip" id="draft-summary-publish">Draft</span>
+          </div>
+        </div>
+        <label class="field" for="draft-title">
+          <span class="field-label">Title</span>
+          <input id="draft-title" type="text" maxlength="80" />
+        </label>
+        <label class="field" for="draft-description">
+          <span class="field-label">Description</span>
+          <textarea id="draft-description"></textarea>
+        </label>
+        <label class="field" for="draft-price">
+          <span class="field-label">Asking price</span>
+          <input id="draft-price" type="number" min="0.01" step="0.01" inputmode="decimal" />
+        </label>
         <p class="status" id="draft-price-note"></p>
-        <h2>Finish listing</h2>
+        <h2>Listing photos and publish</h2>
         <p class="note">This draft lives in Prebay. Add the real listing photos, then publish. Publish saves the title, description, and price first.</p>
         <p class="status" id="photo-stage-note"></p>
         <div class="actions">
@@ -231,7 +180,8 @@
         <div class="banner" id="publish-banner"></div>
       </section>
 
-      <section>
+      <section class="panel" id="saved-drafts">
+        <p class="kicker">On this phone</p>
         <h2>Saved drafts</h2>
         <p class="empty" id="drafts-empty">No drafts yet.</p>
         <div class="draft-list" id="draft-list"></div>
@@ -252,6 +202,31 @@
       function money(price) {
         if (!price || price.value == null) return "";
         return price.currency + " " + price.value;
+      }
+
+      function setFieldState(id, saved) {
+        const el = document.getElementById(id);
+        el.textContent = saved ? "Saved" : "Missing";
+        el.className = "field-state " + (saved ? "saved" : "missing");
+      }
+
+      function photoStageLabel(stage) {
+        return stage === "listing" ? "Listing photos" : "Research photos";
+      }
+
+      function publishStatusLabel(publish) {
+        const status = publish && publish.status ? publish.status : "draft";
+        if (status === "published") return "Published";
+        if (status === "waiting_for_keys") return "Waiting for eBay";
+        if (status === "error") return "Publish failed";
+        return "Draft";
+      }
+
+      function publishChipClass(publish) {
+        const status = publish && publish.status ? publish.status : "draft";
+        if (status === "published") return "chip ok";
+        if (status === "waiting_for_keys" || status === "error") return "chip warn";
+        return "chip";
       }
 
       function renderIntake() {
@@ -413,14 +388,16 @@
         const section = document.getElementById("research-result");
         section.hidden = false;
         document.getElementById("identification").innerHTML =
-          "<strong>Identified as</strong><br>" +
+          "<strong>Identified as</strong>" +
+          "<span class='identify-label'>" +
           escapeHtml(result.identification.label) +
-          "<br><span class='note'>" +
+          "</span>" +
+          "<span class='note'>" +
           escapeHtml(result.identification.description || "") +
           "</span>";
 
         const banner = document.getElementById("price-banner");
-        banner.className = "banner" + (result.research.status === "ok" ? "" : " warn");
+        banner.className = "banner" + (result.research.status === "ok" ? " ok" : " warn");
         banner.textContent = result.research.message;
 
         const comps = document.getElementById("comps");
@@ -441,6 +418,16 @@
         });
       }
 
+      function renderDraftSummary(draft) {
+        document.getElementById("draft-summary-title").textContent = draft.title || "Untitled draft";
+        const stage = document.getElementById("draft-summary-stage");
+        stage.textContent = photoStageLabel(draft.photoStage);
+        stage.className = "chip" + (draft.photoStage === "listing" ? " ok" : "");
+        const publish = document.getElementById("draft-summary-publish");
+        publish.textContent = publishStatusLabel(draft.publish);
+        publish.className = publishChipClass(draft.publish);
+      }
+
       function showDraft(draft) {
         currentDraft = draft;
         document.getElementById("draft-editor").hidden = false;
@@ -450,12 +437,13 @@
         document.getElementById("draft-price-note").textContent = draft.suggestedPrice
           ? "Suggested draft price from active asking prices: " + money(draft.suggestedPrice)
           : "No suggested price yet. Asking prices stay blank until eBay keys are set and similar active listings are found.";
+        renderDraftSummary(draft);
         renderDraftPhotos(draft);
         document.getElementById("photo-stage-note").textContent = draft.photoStage === "listing"
           ? "Real listing photos are saved with this draft."
           : "Research photo references are saved with this draft until you swap in the real listing photos.";
         const banner = document.getElementById("publish-banner");
-        banner.className = "banner" + (draft.publish?.status === "published" ? "" : " warn");
+        banner.className = "banner" + (draft.publish?.status === "published" ? " ok" : " warn");
         banner.textContent = draft.publish?.message || "Draft saved in Prebay.";
         if (draft.research) {
           showResearch({ identification: draft.identification, research: draft.research });
@@ -487,16 +475,47 @@
           const button = document.createElement("button");
           button.className = "secondary";
           button.type = "button";
-          const price = draft.askingPrice ? " · " + money(draft.askingPrice) : "";
-          button.textContent = draft.title + price;
-          button.addEventListener("click", () => showDraft(draft));
+          const title = document.createElement("span");
+          title.className = "draft-title";
+          title.textContent = draft.title || "Untitled draft";
+          const meta = document.createElement("span");
+          meta.className = "draft-meta";
+          const stage = document.createElement("span");
+          stage.className = "chip" + (draft.photoStage === "listing" ? " ok" : "");
+          stage.textContent = photoStageLabel(draft.photoStage);
+          const publish = document.createElement("span");
+          publish.className = publishChipClass(draft.publish);
+          publish.textContent = publishStatusLabel(draft.publish);
+          meta.append(stage, publish);
+          if (draft.askingPrice) {
+            const price = document.createElement("span");
+            price.className = "chip";
+            price.textContent = money(draft.askingPrice);
+            meta.append(price);
+          }
+          button.append(title, meta);
+          button.addEventListener("click", () => {
+            showDraft(draft);
+            document.getElementById("draft-editor").scrollIntoView({ behavior: "smooth", block: "start" });
+          });
           list.append(button);
         });
       }
 
+      async function readJson(res) {
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 401) {
+          const err = new Error(data.error || "Sign in to use Prebay.");
+          err.status = 401;
+          throw err;
+        }
+        return data;
+      }
+
       async function refreshDrafts() {
         const res = await fetch("/api/drafts");
-        const data = await res.json();
+        const data = await readJson(res);
+        if (!res.ok) throw new Error(data.error || "Could not load drafts");
         renderDraftList(data.drafts || []);
         if (currentDraft) {
           const latest = (data.drafts || []).find((draft) => draft.id === currentDraft.id);
@@ -592,15 +611,20 @@
 
       function renderEbayStatus(status) {
         const statusEl = document.getElementById("ebay-status");
+        const chip = document.getElementById("ebay-account-chip");
         const connectButton = document.getElementById("connect-ebay");
         const disconnectButton = document.getElementById("disconnect-ebay");
         const params = new URLSearchParams(window.location.search);
         const ebayResult = params.get("ebay");
         if (status.oauthConnected) {
+          chip.textContent = "Connected";
+          chip.className = "chip ok";
           statusEl.textContent = "eBay account connected. Publish sends this Prebay draft as a live listing.";
           connectButton.hidden = true;
           disconnectButton.hidden = false;
         } else if (status.oauthReady) {
+          chip.textContent = "Ready to connect";
+          chip.className = "chip";
           statusEl.textContent = ebayResult === "declined"
             ? "eBay sign-in was declined. The draft stays in Prebay."
             : ebayResult === "error"
@@ -612,6 +636,8 @@
           const missing = (status.missingSetup || [])
             .filter((item) => item.key !== "EBAY_CATEGORY_ID" && item.key !== "EBAY_POSTAL_CODE")
             .map((item) => item.label);
+          chip.textContent = "Setup needed";
+          chip.className = "chip warn";
           statusEl.textContent = missing.length
             ? "Add " + missing.join(", ") + " in eBay settings before you can connect an account."
             : "eBay sign-in is not ready yet.";
@@ -632,10 +658,21 @@
           banner.hidden = false;
           banner.textContent = "Still missing: " + missing.map((item) => item.label).join(", ") + ".";
         }
+        setFieldState("state-client-id", Boolean(settings.clientIdSet || settings.clientId));
+        setFieldState("state-client-secret", Boolean(settings.clientSecretSet));
+        setFieldState("state-runame", Boolean(settings.runameSet || settings.runame));
+        setFieldState("state-category", Boolean(settings.categoryIdSet || settings.categoryId));
+        setFieldState("state-postal", Boolean(settings.postalCodeSet || settings.postalCode));
+        setFieldState("state-env", true);
         if (settings.clientId) document.getElementById("setting-client-id").value = settings.clientId;
-        document.getElementById("setting-client-secret").placeholder = settings.clientSecretSet
-          ? "Saved. Leave blank to keep the current secret."
-          : "Cert ID from the same keyset";
+        const secretInput = document.getElementById("setting-client-secret");
+        secretInput.value = "";
+        secretInput.placeholder = settings.clientSecretSet
+          ? "Saved. Leave blank to keep it."
+          : "Enter the client secret";
+        document.getElementById("secret-hint").textContent = settings.clientSecretSet
+          ? "A client secret is saved. It is never shown. Leave the field blank to keep it."
+          : "The secret stays hidden. Enter it once, then save.";
         if (settings.runame) document.getElementById("setting-runame").value = settings.runame;
         if (settings.categoryId) document.getElementById("setting-category").value = settings.categoryId;
         if (settings.postalCode) document.getElementById("setting-postal").value = settings.postalCode;
@@ -644,50 +681,71 @@
 
       async function refreshSettings() {
         const res = await fetch("/api/settings");
-        const settings = await res.json();
+        const settings = await readJson(res);
+        if (!res.ok) throw new Error(settings.error || "Could not load eBay settings");
         renderSettings(settings);
         return settings;
       }
 
       async function saveSettings() {
-        const res = await fetch("/api/settings", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            EBAY_CLIENT_ID: document.getElementById("setting-client-id").value,
-            EBAY_CLIENT_SECRET: document.getElementById("setting-client-secret").value,
-            EBAY_RUNAME: document.getElementById("setting-runame").value,
-            EBAY_CATEGORY_ID: document.getElementById("setting-category").value,
-            EBAY_POSTAL_CODE: document.getElementById("setting-postal").value,
-            EBAY_ENV: document.getElementById("setting-env").value,
-          }),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          alert(data.error || "Could not save eBay settings");
-          return;
+        const saveButton = document.getElementById("save-settings");
+        const savedBanner = document.getElementById("settings-saved");
+        saveButton.disabled = true;
+        saveButton.textContent = "Saving eBay settings…";
+        savedBanner.hidden = true;
+        try {
+          const res = await fetch("/api/settings", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              EBAY_CLIENT_ID: document.getElementById("setting-client-id").value,
+              EBAY_CLIENT_SECRET: document.getElementById("setting-client-secret").value,
+              EBAY_RUNAME: document.getElementById("setting-runame").value,
+              EBAY_CATEGORY_ID: document.getElementById("setting-category").value,
+              EBAY_POSTAL_CODE: document.getElementById("setting-postal").value,
+              EBAY_ENV: document.getElementById("setting-env").value,
+            }),
+          });
+          const data = await readJson(res);
+          if (!res.ok) {
+            alert(data.error || "Could not save eBay settings");
+            return;
+          }
+          document.getElementById("setting-client-secret").value = "";
+          renderSettings(data.settings);
+          renderEbayStatus(data.status);
+          savedBanner.hidden = false;
+        } finally {
+          saveButton.disabled = false;
+          saveButton.textContent = "Save eBay settings";
         }
-        document.getElementById("setting-client-secret").value = "";
-        renderSettings(data.settings);
-        renderEbayStatus(data.status);
       }
 
       async function refreshEbayStatus() {
         const res = await fetch("/api/status");
-        const status = await res.json();
+        const status = await readJson(res);
+        if (!res.ok) throw new Error(status.error || "Could not load eBay status");
         renderEbayStatus(status);
         return status;
       }
 
       async function connectEbay() {
-        const res = await fetch("/api/ebay/connect");
-        const data = await res.json();
-        if (!res.ok || !data.url) {
-          alert(data.error || "Could not start eBay sign-in");
-          await refreshEbayStatus();
-          return;
+        const connectButton = document.getElementById("connect-ebay");
+        connectButton.disabled = true;
+        connectButton.textContent = "Opening eBay sign-in…";
+        try {
+          const res = await fetch("/api/ebay/connect");
+          const data = await res.json();
+          if (!res.ok || !data.url) {
+            alert(data.error || "Could not start eBay sign-in");
+            await refreshEbayStatus();
+            return;
+          }
+          window.location.href = data.url;
+        } finally {
+          connectButton.disabled = false;
+          connectButton.textContent = "Connect eBay account";
         }
-        window.location.href = data.url;
       }
 
       async function disconnectEbay() {
@@ -705,12 +763,23 @@
       document.getElementById("connect-ebay").addEventListener("click", connectEbay);
       document.getElementById("disconnect-ebay").addEventListener("click", disconnectEbay);
       document.getElementById("save-settings").addEventListener("click", saveSettings);
+      document.getElementById("draft-title").addEventListener("input", () => {
+        document.getElementById("draft-summary-title").textContent =
+          document.getElementById("draft-title").value.trim() || "Untitled draft";
+      });
       hintInput.addEventListener("change", () => persistIntake().catch(() => {}));
       renderIntake();
       restoreIntake().catch(() => {});
-      refreshDrafts().catch(() => {});
-      refreshSettings().catch(() => {});
-      refreshEbayStatus().catch(() => {});
+      refreshDrafts().catch((err) => {
+        document.getElementById("drafts-empty").hidden = false;
+        document.getElementById("drafts-empty").textContent = err.message || "Could not load drafts.";
+      });
+      refreshSettings().catch((err) => {
+        document.getElementById("settings-status").textContent = err.message || "Could not load eBay settings.";
+      });
+      refreshEbayStatus().catch((err) => {
+        document.getElementById("ebay-status").textContent = err.message || "Could not load eBay connection.";
+      });
     </script>
   </body>
 </html>
