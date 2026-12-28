@@ -488,9 +488,9 @@ select:focus {
 }
 
 .banner.ok {
-  background: var(--ok-bg);
-  color: var(--ok);
-  border-color: var(--ok-line);
+  background: var(--navy);
+  color: var(--paper);
+  border-color: var(--navy);
 }
 
 .banner.warn {
