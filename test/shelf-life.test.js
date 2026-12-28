@@ -6,11 +6,16 @@ const path = require("path");
 const { createServer } = require("../server");
 const { listingXml, medianAskingPrice } = require("../lib/ebay");
 const { localIdentify, usefulFilename } = require("../lib/identify");
+const { ownerDataDir, publicAppSettings, saveAppSettings } = require("../lib/config");
+const { runWithOwner } = require("../lib/context");
+const { createDraft, listDrafts, getDraft } = require("../lib/store");
 
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
   "base64"
 );
+
+const TEST_OWNER = "production:user:dev";
 
 function listen(server) {
   return new Promise((resolve) => {
@@ -26,6 +31,14 @@ async function json(port, pathname, options) {
   const res = await fetch(`http://127.0.0.1:${port}${pathname}`, options);
   const body = await res.json();
   return { res, body };
+}
+
+function testOwnerDir() {
+  return ownerDataDir(TEST_OWNER);
+}
+
+async function saveTestSettings(patch) {
+  return runWithOwner(TEST_OWNER, () => saveAppSettings(patch));
 }
 
 describe("Prebay backend", () => {
@@ -52,7 +65,7 @@ describe("Prebay backend", () => {
     fs.rmSync(dataDir, { recursive: true, force: true });
   });
 
-  it("keeps health and hello working", async () => {
+  it("keeps health public and hello working for a signed-in viewer", async () => {
     const health = await json(port, "/api/health");
     assert.equal(health.res.status, 200);
     assert.equal(health.body.ok, true);
@@ -60,7 +73,31 @@ describe("Prebay backend", () => {
     assert.equal(hello.body.message, "Hello, Mia");
   });
 
-  it("researches without keys, creates a draft, and does not invent prices", async () => {
+  it("requires sign-in for every API route except health and for the eBay callback", async () => {
+    process.env.CURSOR_APP_ID = "prebay-test-app";
+    try {
+      const health = await json(port, "/api/health");
+      assert.equal(health.res.status, 200);
+      assert.equal(health.body.ok, true);
+
+      for (const pathname of ["/api/hello", "/api/status", "/api/settings", "/api/drafts", "/api/ebay/connect"]) {
+        const denied = await json(port, pathname);
+        assert.equal(denied.res.status, 401, pathname);
+      }
+
+      const research = await json(port, "/api/research", { method: "POST" });
+      assert.equal(research.res.status, 401);
+
+      const callback = await fetch(`http://127.0.0.1:${port}/auth/ebay/callback?code=abc&state=bad`, {
+        redirect: "manual",
+      });
+      assert.equal(callback.status, 401);
+    } finally {
+      delete process.env.CURSOR_APP_ID;
+    }
+  });
+
+  it("researches without keys, creates an owned draft, and does not invent prices", async () => {
     const form = new FormData();
     form.append("hint", "Blue ceramic mug");
     form.append("photos", new Blob([PNG], { type: "image/png" }), "mug.png");
@@ -81,6 +118,7 @@ describe("Prebay backend", () => {
 
     const stored = JSON.parse(fs.readFileSync(path.join(dataDir, "drafts.json"), "utf8"));
     assert.equal(stored[0].title, "Blue ceramic mug");
+    assert.equal(stored[0].owner, TEST_OWNER);
     assert.equal(typeof stored[0].description, "string");
     assert.equal(stored[0].research.status, "unavailable");
     assert.equal(stored[0].photos[0].role, "research");
@@ -89,6 +127,29 @@ describe("Prebay backend", () => {
     const drafts = await json(port, "/api/drafts");
     assert.equal(drafts.body.drafts.length, 1);
     assert.equal(drafts.body.drafts[0].id, research.body.draft.id);
+  });
+
+  it("hides unowned drafts and refuses to create a draft without an owner", async () => {
+    const stored = JSON.parse(fs.readFileSync(path.join(dataDir, "drafts.json"), "utf8"));
+    stored.push({
+      id: "unowned-draft",
+      title: "Shared leftover",
+      description: "Should stay hidden",
+      photos: [],
+      updatedAt: new Date().toISOString(),
+    });
+    fs.writeFileSync(path.join(dataDir, "drafts.json"), JSON.stringify(stored, null, 2));
+
+    const drafts = await json(port, "/api/drafts");
+    assert.equal(drafts.body.drafts.some((draft) => draft.id === "unowned-draft"), false);
+
+    const hidden = await json(port, "/api/drafts/unowned-draft");
+    assert.equal(hidden.res.status, 404);
+
+    await assert.rejects(() => createDraft({ title: "No owner" }), /Draft owner is required/);
+    assert.equal(await getDraft("unowned-draft", TEST_OWNER), null);
+    const listed = await listDrafts(TEST_OWNER);
+    assert.equal(listed.some((draft) => draft.id === "unowned-draft"), false);
   });
 
   it("stores replacement listing photos and waits on seller keys", async () => {
@@ -132,11 +193,54 @@ describe("Prebay backend", () => {
     assert.match(connect.body.error, /client ID/);
   });
 
-  it("starts eBay OAuth with the RuName and keeps the callback on Prebay", async () => {
-    process.env.EBAY_CLIENT_ID = "shelf-life-client";
-    process.env.EBAY_CLIENT_SECRET = "shelf-life-secret";
-    process.env.EBAY_RUNAME = "ShelfLife-RuName";
-    process.env.EBAY_ENV = "production";
+  it("does not use or expose shared environment eBay credentials", async () => {
+    process.env.EBAY_CLIENT_ID = "shared-client";
+    process.env.EBAY_CLIENT_SECRET = "shared-secret";
+    process.env.EBAY_RUNAME = "Shared-RuName";
+    process.env.EBAY_CATEGORY_ID = "11111";
+    process.env.EBAY_POSTAL_CODE = "9999";
+    try {
+      const settings = await json(port, "/api/settings");
+      assert.equal(settings.res.status, 200);
+      assert.equal(settings.body.clientId, "");
+      assert.equal(settings.body.runame, "");
+      assert.equal(settings.body.categoryId, "");
+      assert.equal(settings.body.postalCode, "");
+      assert.equal(settings.body.clientSecretSet, false);
+      const payload = JSON.stringify(settings.body);
+      assert.equal(payload.includes("shared-client"), false);
+      assert.equal(payload.includes("shared-secret"), false);
+      assert.equal(payload.includes("Shared-RuName"), false);
+      assert.equal(payload.includes("11111"), false);
+      assert.equal(payload.includes("9999"), false);
+
+      const status = await json(port, "/api/status");
+      assert.equal(status.body.oauthReady, false);
+      assert.equal(status.body.browse, false);
+
+      const connect = await json(port, "/api/ebay/connect");
+      assert.equal(connect.res.status, 400);
+    } finally {
+      delete process.env.EBAY_CLIENT_ID;
+      delete process.env.EBAY_CLIENT_SECRET;
+      delete process.env.EBAY_RUNAME;
+      delete process.env.EBAY_CATEGORY_ID;
+      delete process.env.EBAY_POSTAL_CODE;
+    }
+  });
+
+  it("starts eBay OAuth with the signed-in user's RuName and keeps the callback on Prebay", async () => {
+    const saved = await json(port, "/api/settings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        EBAY_CLIENT_ID: "shelf-life-client",
+        EBAY_CLIENT_SECRET: "shelf-life-secret",
+        EBAY_RUNAME: "ShelfLife-RuName",
+        EBAY_ENV: "production",
+      }),
+    });
+    assert.equal(saved.res.status, 200);
     try {
       const connect = await json(port, "/api/ebay/connect");
       assert.equal(connect.res.status, 200);
@@ -154,15 +258,14 @@ describe("Prebay backend", () => {
       assert.equal(callback.status, 302);
       assert.equal(callback.headers.get("location"), "/?ebay=error");
     } finally {
-      delete process.env.EBAY_CLIENT_ID;
-      delete process.env.EBAY_CLIENT_SECRET;
-      delete process.env.EBAY_RUNAME;
+      fs.rmSync(path.join(testOwnerDir(), "app-settings.json"), { force: true });
     }
   });
 
-  it("treats a saved OAuth session as a connected seller account", async () => {
+  it("treats a saved OAuth session as a connected seller account for that user only", async () => {
+    fs.mkdirSync(testOwnerDir(), { recursive: true });
     fs.writeFileSync(
-      path.join(dataDir, "ebay-oauth.json"),
+      path.join(testOwnerDir(), "ebay-oauth.json"),
       JSON.stringify({
         accessToken: "v^1.1#connected",
         refreshToken: "refresh-token",
@@ -178,30 +281,35 @@ describe("Prebay backend", () => {
     assert.equal(disconnected.body.oauthConnected, false);
   });
 
-  it("omits Auth'n'Auth credentials from a live listing request that uses an OAuth token", () => {
-    process.env.EBAY_CATEGORY_ID = "12345";
-    process.env.EBAY_POSTAL_CODE = "3000";
+  it("omits Auth'n'Auth credentials from a live listing request that uses an OAuth token", async () => {
+    await saveTestSettings({
+      EBAY_CATEGORY_ID: "12345",
+      EBAY_POSTAL_CODE: "3000",
+    });
     try {
-      const xml = listingXml({
-        draft: {
-          title: "Blue ceramic mug",
-          description: "A mug",
-          askingPrice: { value: "20.00", currency: "AUD" },
-        },
-        pictureUrls: ["https://i.ebayimg.com/example.jpg"],
-        userToken: "v^1.1#oauth-token",
-      });
+      const xml = await runWithOwner(TEST_OWNER, () =>
+        listingXml({
+          draft: {
+            title: "Blue ceramic mug",
+            description: "A mug",
+            askingPrice: { value: "20.00", currency: "AUD" },
+          },
+          pictureUrls: ["https://i.ebayimg.com/example.jpg"],
+          userToken: "v^1.1#oauth-token",
+        })
+      );
       assert.equal(xml.includes("RequesterCredentials"), false);
       assert.equal(xml.includes("AddFixedPriceItemRequest"), true);
       assert.equal(xml.includes("Blue ceramic mug"), true);
       assert.equal(xml.includes("https://i.ebayimg.com/example.jpg"), true);
+      assert.equal(xml.includes("12345"), true);
+      assert.equal(xml.includes("3000"), true);
     } finally {
-      delete process.env.EBAY_CATEGORY_ID;
-      delete process.env.EBAY_POSTAL_CODE;
+      fs.rmSync(path.join(testOwnerDir(), "app-settings.json"), { force: true });
     }
   });
 
-  it("saves eBay settings in the app and does not return the client secret", async () => {
+  it("saves eBay settings for the current user and does not return the client secret", async () => {
     const saved = await json(port, "/api/settings", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -233,12 +341,19 @@ describe("Prebay backend", () => {
     assert.equal(authorize.searchParams.get("client_id"), "prebay-client");
     assert.equal(authorize.searchParams.get("redirect_uri"), "Prebay-RuName");
 
-    fs.rmSync(path.join(dataDir, "app-settings.json"), { force: true });
+    const otherUser = await runWithOwner("production:user:other", () => publicAppSettings());
+    assert.equal(otherUser.clientId, "");
+    assert.equal(otherUser.clientSecretSet, false);
+    assert.equal(otherUser.runame, "");
+
+    fs.rmSync(path.join(testOwnerDir(), "app-settings.json"), { force: true });
   });
 
   it("runs eBay image search and keyword search together", async () => {
-    process.env.EBAY_CLIENT_ID = "shelf-life-client";
-    process.env.EBAY_CLIENT_SECRET = "shelf-life-secret";
+    await saveTestSettings({
+      EBAY_CLIENT_ID: "shelf-life-client",
+      EBAY_CLIENT_SECRET: "shelf-life-secret",
+    });
     const originalFetch = global.fetch;
     let active = 0;
     let maxActive = 0;
@@ -261,16 +376,17 @@ describe("Prebay backend", () => {
     };
     try {
       const { lookupActiveAskingPrices } = require("../lib/ebay");
-      const result = await lookupActiveAskingPrices({
-        query: "blue mug",
-        photo: { data: PNG, contentType: "image/png" },
-      });
+      const result = await runWithOwner(TEST_OWNER, () =>
+        lookupActiveAskingPrices({
+          query: "blue mug",
+          photo: { data: PNG, contentType: "image/png" },
+        })
+      );
       assert.equal(result.status, "empty");
       assert.equal(maxActive, 2);
     } finally {
       global.fetch = originalFetch;
-      delete process.env.EBAY_CLIENT_ID;
-      delete process.env.EBAY_CLIENT_SECRET;
+      fs.rmSync(path.join(testOwnerDir(), "app-settings.json"), { force: true });
     }
   });
 
