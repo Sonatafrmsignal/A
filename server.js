@@ -22,6 +22,7 @@ const {
 } = require("./lib/store");
 const { researchAndDraft } = require("./lib/research");
 const { publishLiveListing, clearEbayTokenCache } = require("./lib/ebay");
+const { requireViewer } = require("./lib/access");
 const {
   clearSession,
   loadSession,
@@ -90,6 +91,9 @@ async function handleApi(req, res, url) {
     return true;
   }
 
+  const viewer = await requireViewer(req);
+  const owner = viewer.owner;
+
   if (req.method === "GET" && url.pathname === "/api/hello") {
     const name = url.searchParams.get("name") || "Mia";
     sendJson(res, 200, { message: `Hello, ${name}` });
@@ -138,13 +142,13 @@ async function handleApi(req, res, url) {
       sendJson(res, 400, { error: "Add at least one photo before researching." });
       return true;
     }
-    const result = await researchAndDraft({ photos, hint });
+    const result = await researchAndDraft({ photos, hint, owner });
     sendJson(res, 200, result);
     return true;
   }
 
   if (req.method === "GET" && url.pathname === "/api/drafts") {
-    sendJson(res, 200, { drafts: await listDrafts() });
+    sendJson(res, 200, { drafts: await listDrafts(owner) });
     return true;
   }
 
@@ -152,7 +156,7 @@ async function handleApi(req, res, url) {
   if (!route) return false;
 
   if (route.kind === "draft" && req.method === "GET") {
-    const draft = await getDraft(route.id);
+    const draft = await getDraft(route.id, owner);
     if (!draft) {
       sendJson(res, 404, { error: "Draft not found" });
       return true;
@@ -163,7 +167,7 @@ async function handleApi(req, res, url) {
 
   if (route.kind === "draft" && req.method === "PATCH") {
     const patch = parseJsonBody(await readBody(req, 1024 * 1024));
-    const draft = await updateDraft(route.id, patch);
+    const draft = await updateDraft(route.id, patch, owner);
     if (!draft) {
       sendJson(res, 404, { error: "Draft not found" });
       return true;
@@ -173,7 +177,7 @@ async function handleApi(req, res, url) {
   }
 
   if (route.kind === "photo" && req.method === "GET") {
-    const found = await listingPhotoPath(route.id, route.photoId);
+    const found = await listingPhotoPath(route.id, route.photoId, owner);
     if (!found) {
       sendJson(res, 404, { error: "Photo not found" });
       return true;
@@ -197,7 +201,7 @@ async function handleApi(req, res, url) {
       sendJson(res, 400, { error: "Add at least one real listing photo." });
       return true;
     }
-    const draft = await replaceListingPhotos(route.id, photos);
+    const draft = await replaceListingPhotos(route.id, photos, owner);
     if (!draft) {
       sendJson(res, 404, { error: "Draft not found" });
       return true;
@@ -207,7 +211,7 @@ async function handleApi(req, res, url) {
   }
 
   if (route.kind === "publish" && req.method === "POST") {
-    const draft = await getDraft(route.id);
+    const draft = await getDraft(route.id, owner);
     if (!draft) {
       sendJson(res, 404, { error: "Draft not found" });
       return true;
@@ -245,6 +249,7 @@ function createServer() {
       }
 
       if (req.method === "GET" && url.pathname === "/auth/ebay/callback") {
+        await requireViewer(req);
         const code = url.searchParams.get("code");
         const state = url.searchParams.get("state");
         if (!code || !consumeState(state)) {
@@ -261,6 +266,7 @@ function createServer() {
       }
 
       if (req.method === "GET" && url.pathname === "/auth/ebay/declined") {
+        await requireViewer(req);
         redirect(res, "/?ebay=declined");
         return;
       }
