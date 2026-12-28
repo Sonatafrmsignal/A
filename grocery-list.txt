@@ -1,7 +1,7 @@
 Grocery list
 
 Produce
-- 
+- Red capsicum
 
 Dairy
 - Milk
