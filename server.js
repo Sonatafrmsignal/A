@@ -22,6 +22,8 @@ const {
 } = require("./lib/store");
 const { researchAndDraft } = require("./lib/research");
 const { publishLiveListing, clearEbayTokenCache } = require("./lib/ebay");
+const { requireViewer } = require("./lib/access");
+const { runWithOwner } = require("./lib/context");
 const {
   clearSession,
   loadSession,
@@ -30,6 +32,13 @@ const {
   exchangeCode,
   oauthReady,
 } = require("./lib/oauth");
+
+async function withViewer(req, fn) {
+  const viewer = await requireViewer(req);
+  await loadSavedSettings(viewer.owner);
+  await loadSession(viewer.owner);
+  return runWithOwner(viewer.owner, () => fn(viewer));
+}
 
 function redirect(res, location) {
   res.writeHead(302, { Location: location });
@@ -90,147 +99,149 @@ async function handleApi(req, res, url) {
     return true;
   }
 
-  if (req.method === "GET" && url.pathname === "/api/hello") {
-    const name = url.searchParams.get("name") || "Mia";
-    sendJson(res, 200, { message: `Hello, ${name}` });
-    return true;
-  }
-
-  if (req.method === "GET" && url.pathname === "/api/status") {
-    sendJson(res, 200, credentialStatus());
-    return true;
-  }
-
-  if (req.method === "GET" && url.pathname === "/api/settings") {
-    sendJson(res, 200, publicAppSettings());
-    return true;
-  }
-
-  if (req.method === "POST" && url.pathname === "/api/settings") {
-    const body = parseJsonBody(await readBody(req, 64 * 1024));
-    const saved = await saveAppSettings(body || {});
-    clearEbayTokenCache();
-    sendJson(res, 200, { settings: saved, status: credentialStatus() });
-    return true;
-  }
-
-  if (req.method === "GET" && url.pathname === "/api/ebay/connect") {
-    try {
-      sendJson(res, 200, { url: createAuthorizeUrl(), ready: oauthReady() });
-    } catch (err) {
-      sendJson(res, err.status || 400, {
-        error: err.message,
-        missing: credentialStatus().missingOAuthSetup,
-      });
-    }
-    return true;
-  }
-
-  if (req.method === "POST" && url.pathname === "/api/ebay/disconnect") {
-    await clearSession();
-    sendJson(res, 200, credentialStatus());
-    return true;
-  }
-
-  if (req.method === "POST" && url.pathname === "/api/research") {
-    const { photos, hint } = await readPhotos(req);
-    if (!photos.length) {
-      sendJson(res, 400, { error: "Add at least one photo before researching." });
+  return withViewer(req, async ({ owner }) => {
+    if (req.method === "GET" && url.pathname === "/api/hello") {
+      const name = url.searchParams.get("name") || "Mia";
+      sendJson(res, 200, { message: `Hello, ${name}` });
       return true;
     }
-    const result = await researchAndDraft({ photos, hint });
-    sendJson(res, 200, result);
-    return true;
-  }
 
-  if (req.method === "GET" && url.pathname === "/api/drafts") {
-    sendJson(res, 200, { drafts: await listDrafts() });
-    return true;
-  }
-
-  const route = matchDraftRoute(url.pathname);
-  if (!route) return false;
-
-  if (route.kind === "draft" && req.method === "GET") {
-    const draft = await getDraft(route.id);
-    if (!draft) {
-      sendJson(res, 404, { error: "Draft not found" });
+    if (req.method === "GET" && url.pathname === "/api/status") {
+      sendJson(res, 200, credentialStatus());
       return true;
     }
-    sendJson(res, 200, { draft: publicDraft(draft) });
-    return true;
-  }
 
-  if (route.kind === "draft" && req.method === "PATCH") {
-    const patch = parseJsonBody(await readBody(req, 1024 * 1024));
-    const draft = await updateDraft(route.id, patch);
-    if (!draft) {
-      sendJson(res, 404, { error: "Draft not found" });
+    if (req.method === "GET" && url.pathname === "/api/settings") {
+      sendJson(res, 200, publicAppSettings());
       return true;
     }
-    sendJson(res, 200, { draft: publicDraft(draft) });
-    return true;
-  }
 
-  if (route.kind === "photo" && req.method === "GET") {
-    const found = await listingPhotoPath(route.id, route.photoId);
-    if (!found) {
-      sendJson(res, 404, { error: "Photo not found" });
+    if (req.method === "POST" && url.pathname === "/api/settings") {
+      const body = parseJsonBody(await readBody(req, 64 * 1024));
+      const saved = await saveAppSettings(body || {});
+      clearEbayTokenCache();
+      sendJson(res, 200, { settings: saved, status: credentialStatus() });
       return true;
     }
-    if (found.buffer) {
-      res.writeHead(200, {
-        "Content-Type": found.photo.contentType || "image/jpeg",
-        "Content-Length": found.buffer.length,
-        "Cache-Control": "no-store",
-      });
-      res.end(found.buffer);
-      return true;
-    }
-    sendFile(res, found.filePath, found.photo.contentType || contentTypeFor(found.filePath), fs);
-    return true;
-  }
 
-  if (route.kind === "photos" && req.method === "POST") {
-    const { photos } = await readPhotos(req);
-    if (!photos.length) {
-      sendJson(res, 400, { error: "Add at least one real listing photo." });
+    if (req.method === "GET" && url.pathname === "/api/ebay/connect") {
+      try {
+        sendJson(res, 200, { url: createAuthorizeUrl(), ready: oauthReady() });
+      } catch (err) {
+        sendJson(res, err.status || 400, {
+          error: err.message,
+          missing: credentialStatus().missingOAuthSetup,
+        });
+      }
       return true;
     }
-    const draft = await replaceListingPhotos(route.id, photos);
-    if (!draft) {
-      sendJson(res, 404, { error: "Draft not found" });
-      return true;
-    }
-    sendJson(res, 200, { draft: publicDraft(draft) });
-    return true;
-  }
 
-  if (route.kind === "publish" && req.method === "POST") {
-    const draft = await getDraft(route.id);
-    if (!draft) {
-      sendJson(res, 404, { error: "Draft not found" });
+    if (req.method === "POST" && url.pathname === "/api/ebay/disconnect") {
+      await clearSession();
+      sendJson(res, 200, credentialStatus());
       return true;
     }
-    try {
-      const publish = await publishLiveListing(draft, await listingPhotoBuffers(draft));
-      draft.publish = publish;
-      await saveDraft(draft);
+
+    if (req.method === "POST" && url.pathname === "/api/research") {
+      const { photos, hint } = await readPhotos(req);
+      if (!photos.length) {
+        sendJson(res, 400, { error: "Add at least one photo before researching." });
+        return true;
+      }
+      const result = await researchAndDraft({ photos, hint, owner });
+      sendJson(res, 200, result);
+      return true;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/drafts") {
+      sendJson(res, 200, { drafts: await listDrafts(owner) });
+      return true;
+    }
+
+    const route = matchDraftRoute(url.pathname);
+    if (!route) return false;
+
+    if (route.kind === "draft" && req.method === "GET") {
+      const draft = await getDraft(route.id, owner);
+      if (!draft) {
+        sendJson(res, 404, { error: "Draft not found" });
+        return true;
+      }
       sendJson(res, 200, { draft: publicDraft(draft) });
-    } catch (err) {
-      draft.publish = {
-        status: "error",
-        message: err.message || "Publish failed. The draft stays in Prebay.",
-        listingId: null,
-        listingUrl: null,
-      };
-      await saveDraft(draft);
-      sendJson(res, err.status || 500, { error: draft.publish.message, draft: publicDraft(draft) });
+      return true;
     }
-    return true;
-  }
 
-  return false;
+    if (route.kind === "draft" && req.method === "PATCH") {
+      const patch = parseJsonBody(await readBody(req, 1024 * 1024));
+      const draft = await updateDraft(route.id, patch, owner);
+      if (!draft) {
+        sendJson(res, 404, { error: "Draft not found" });
+        return true;
+      }
+      sendJson(res, 200, { draft: publicDraft(draft) });
+      return true;
+    }
+
+    if (route.kind === "photo" && req.method === "GET") {
+      const found = await listingPhotoPath(route.id, route.photoId, owner);
+      if (!found) {
+        sendJson(res, 404, { error: "Photo not found" });
+        return true;
+      }
+      if (found.buffer) {
+        res.writeHead(200, {
+          "Content-Type": found.photo.contentType || "image/jpeg",
+          "Content-Length": found.buffer.length,
+          "Cache-Control": "no-store",
+        });
+        res.end(found.buffer);
+        return true;
+      }
+      sendFile(res, found.filePath, found.photo.contentType || contentTypeFor(found.filePath), fs);
+      return true;
+    }
+
+    if (route.kind === "photos" && req.method === "POST") {
+      const { photos } = await readPhotos(req);
+      if (!photos.length) {
+        sendJson(res, 400, { error: "Add at least one real listing photo." });
+        return true;
+      }
+      const draft = await replaceListingPhotos(route.id, photos, owner);
+      if (!draft) {
+        sendJson(res, 404, { error: "Draft not found" });
+        return true;
+      }
+      sendJson(res, 200, { draft: publicDraft(draft) });
+      return true;
+    }
+
+    if (route.kind === "publish" && req.method === "POST") {
+      const draft = await getDraft(route.id, owner);
+      if (!draft) {
+        sendJson(res, 404, { error: "Draft not found" });
+        return true;
+      }
+      try {
+        const publish = await publishLiveListing(draft, await listingPhotoBuffers(draft));
+        draft.publish = publish;
+        await saveDraft(draft);
+        sendJson(res, 200, { draft: publicDraft(draft) });
+      } catch (err) {
+        draft.publish = {
+          status: "error",
+          message: err.message || "Publish failed. The draft stays in Prebay.",
+          listingId: null,
+          listingUrl: null,
+        };
+        await saveDraft(draft);
+        sendJson(res, err.status || 500, { error: draft.publish.message, draft: publicDraft(draft) });
+      }
+      return true;
+    }
+
+    return false;
+  });
 }
 
 function createServer() {
@@ -245,23 +256,27 @@ function createServer() {
       }
 
       if (req.method === "GET" && url.pathname === "/auth/ebay/callback") {
-        const code = url.searchParams.get("code");
-        const state = url.searchParams.get("state");
-        if (!code || !consumeState(state)) {
-          redirect(res, "/?ebay=error");
-          return;
-        }
-        try {
-          await exchangeCode(code);
-          redirect(res, "/?ebay=connected");
-        } catch {
-          redirect(res, "/?ebay=error");
-        }
+        await withViewer(req, async () => {
+          const code = url.searchParams.get("code");
+          const state = url.searchParams.get("state");
+          if (!code || !consumeState(state)) {
+            redirect(res, "/?ebay=error");
+            return;
+          }
+          try {
+            await exchangeCode(code);
+            redirect(res, "/?ebay=connected");
+          } catch {
+            redirect(res, "/?ebay=error");
+          }
+        });
         return;
       }
 
       if (req.method === "GET" && url.pathname === "/auth/ebay/declined") {
-        redirect(res, "/?ebay=declined");
+        await withViewer(req, async () => {
+          redirect(res, "/?ebay=declined");
+        });
         return;
       }
 
@@ -287,8 +302,6 @@ function createServer() {
 }
 
 async function start() {
-  await loadSavedSettings();
-  await loadSession();
   const server = createServer();
   server.listen(PORT, "0.0.0.0", () => {
     console.log(`App running at http://0.0.0.0:${PORT}`);
